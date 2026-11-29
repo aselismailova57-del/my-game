@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Остров Синтаксис — интерактив</title>
+<style>
+/* VOICE: a ship's captain's table — warm, adventurous, readable from the back row
+   IDEA: an old sea chart pinned to a wooden table; every tab is a plank, every task a sheet of parchment
+   PICTURE: the treasure map that the class assembles piece by piece
+   COLOUR and TYPE: deep sea blue, dark oak, parchment, gold, sealing-wax red; Kurale for headings, PT Serif for text
+   LAYOUT: plank tabs on top, one large parchment sheet per stage, big targets for an interactive board */
+:root{--sea:#0d3550;--sea2:#14496b;--wood:#3b2414;--wood2:#5a3a20;--parch:#f3e4c0;--parch2:#e6cf9c;--ink:#2b1a0d;--gold:#c99a2e;--gold2:#f0c75e;--red:#a8322b;--green:#2f6b3a;--blue:#1f4e79;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{background:#071f30}html,body{margin:0;min-height:100%}
+body{font:22px/1.45 Georgia,"Times New Roman",serif;color:var(--ink);background:radial-gradient(ellipse at 50% -10%,#1d5a82 0%,var(--sea) 55%,#071f30 100%) fixed;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;background:repeating-radial-gradient(circle at 20% 120%,transparent 0 38px,#7fb3cf 39px 40px,transparent 41px 80px)}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:4px solid var(--gold2);outline-offset:3px}
+header{display:flex;align-items:center;gap:18px;padding:14px max(2vw,14px);color:var(--parch)}
+header h1{font:400 clamp(28px,3vw,44px)/1.05 Georgia,"Times New Roman",serif;margin:0;letter-spacing:.5px;text-shadow:0 2px 0 #000a}
+header .ship{width:64px;height:52px;flex:none}
+.snd{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.snd button{background:#0006;color:var(--parch);border:2px solid #f3e4c055;border-radius:30px;padding:8px 18px;font-size:18px;min-height:44px}
+.snd button[aria-pressed=true]{background:var(--gold);color:var(--wood);border-color:var(--gold2)}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:0 max(2vw,14px) 10px}
+nav button{font:400 20px/1 Georgia,"Times New Roman",serif;color:#f6e7c6;padding:14px 18px;min-height:52px;border:0;border-radius:6px;
+  background:linear-gradient(180deg,#6d4627,#4a2d17 60%,#3b2414);box-shadow:inset 0 2px 0 #ffffff22,inset 0 -3px 0 #0006,0 3px 0 #0008;position:relative}
+nav button::before,nav button::after{content:"";position:absolute;top:50%;width:6px;height:6px;border-radius:50%;background:#c9a067;transform:translateY(-50%);box-shadow:inset 0 -1px 0 #0007}
+nav button::before{left:6px}nav button::after{right:6px}
+nav button[aria-selected=true]{background:linear-gradient(180deg,var(--gold2),var(--gold) 60%,#9c7420);color:var(--wood)}
+main{padding:0 max(2vw,14px) 30px}
+.sheet{background:radial-gradient(ellipse at 50% 40%,var(--parch) 60%,var(--parch2) 100%);border-radius:10px;padding:clamp(18px,2.4vw,36px);
+  box-shadow:0 0 0 3px #8a5a2b,0 0 0 9px var(--wood2),0 0 0 12px #2a180b,0 18px 40px #000a;position:relative}
+.sheet h2{font:400 clamp(30px,3vw,46px)/1.05 Georgia,"Times New Roman",serif;margin:0 0 6px;color:var(--wood)}
+.sub{margin:0 0 18px;color:#5b4128;font-style:italic}
+section[hidden]{display:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--wood);color:var(--parch);border:0;border-radius:8px;padding:12px 22px;min-height:52px;font-size:21px;box-shadow:0 3px 0 #0008}
+.btn.gold{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--wood)}
+.btn.red{background:var(--red);color:#fff}
+.btn.ghost{background:transparent;color:var(--wood);box-shadow:inset 0 0 0 2px var(--wood)}
+.btn:disabled{opacity:.45;cursor:default}
+/* map */
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
+.map{width:100%;height:auto;max-height:calc(100vh - 240px);display:block;filter:drop-shadow(0 6px 10px #0005)}
+.fog{transition:opacity .9s ease,transform .9s ease;cursor:pointer}
+.fog.open{opacity:0;pointer-events:none}
+#xmark{opacity:0;transition:opacity 1s .6s}
+.done #xmark{opacity:1;animation:pulse 1.6s 1.6s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.pieces{display:grid;gap:10px}
+.pieces button{display:flex;gap:12px;align-items:center;text-align:left;background:#fff6;border:2px solid #8a5a2b;border-radius:10px;padding:10px 14px;min-height:56px;font-size:19px;color:var(--ink)}
+.pieces button b{font:400 26px Georgia,"Times New Roman",serif;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--wood);color:var(--parch);flex:none}
+.pieces button.open{background:#e3f1dc;border-color:var(--green)}
+.pieces button.open b{background:var(--green)}
+.found{font:400 30px/1.1 Georgia,"Times New Roman",serif;color:var(--red);min-height:36px}
+/* keepers */
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.chips .grp{font-size:17px;color:#6b4a2b;align-self:center;margin-left:8px}
+.chip{width:64px;height:64px;border-radius:50%;border:3px solid var(--wood);background:var(--parch);font:400 28px Georgia,"Times New Roman",serif;color:var(--wood)}
+.chip[aria-pressed=true]{background:var(--wood);color:var(--gold2)}
+.card{border:3px dashed #8a5a2b;border-radius:14px;padding:26px 30px;background:#fffaf0aa}
+.card .who{font:400 26px Georgia,"Times New Roman",serif;color:var(--blue)}
+.card .q{font-size:clamp(28px,2.6vw,40px);line-height:1.25;margin:12px 0 22px}
+.ans{font-size:clamp(26px,2.3vw,36px);line-height:1.3;color:var(--green);background:#e3f1dc;border-left:8px solid var(--green);padding:16px 20px;border-radius:8px;animation:in .5s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+/* sentences */
+.sent{display:flex;gap:16px;align-items:center;padding:12px 16px;border-radius:10px;background:#fff7;margin-bottom:10px;border:2px solid transparent;cursor:pointer;font-size:clamp(24px,2.2vw,34px);text-align:left;width:100%;color:var(--ink)}
+.sent:hover{border-color:#8a5a2b55}
+.sent .n{font:400 24px Georgia,"Times New Roman",serif;color:#8a5a2b;width:30px;flex:none}
+.sent .txt{flex:1}
+.tag{flex:none;font:700 26px Georgia,serif;width:56px;height:56px;border-radius:12px;display:grid;place-items:center;color:#fff;visibility:hidden}
+.shown .tag{visibility:visible;animation:in .4s}
+.tag.P{background:var(--blue)}.tag.C{background:var(--red)}
+.trap{flex:none;font-size:16px;color:var(--red);font-style:italic;visibility:hidden}
+.shown .trap{visibility:visible}
+.w{display:inline-block;padding:0 1px 6px}
+.shown .p,.u-p{border-bottom:3px solid #111}
+.shown .s,.u-s{border-bottom:7px double #111}
+.u-o{text-decoration:underline wavy #111 3px;text-underline-offset:9px}
+.u-d{border-bottom:3px dashed #111}
+.u-ob{background:linear-gradient(90deg,#111 0 4px,transparent 4px 9px,#111 9px 20px,transparent 20px 25px) bottom/25px 3px repeat-x}
+.sw{display:inline-flex;gap:10px;background:#0001;padding:6px;border-radius:12px;margin-bottom:18px}
+.sw button{border:0;border-radius:8px;padding:10px 20px;min-height:48px;background:transparent;color:var(--wood);font-size:20px}
+.sw button[aria-pressed=true]{background:var(--wood);color:var(--parch)}
+/* parse */
+.parse{font-size:clamp(34px,3.4vw,52px);display:flex;flex-wrap:wrap;gap:14px 22px;margin:10px 0 18px}
+.parse button{font:inherit;background:none;border:0;border-radius:8px;padding:2px 8px 12px;color:var(--ink)}
+.parse button.sel{background:#f0c75e66}
+.parse button.ok{background:#cfe8c7}.parse button.bad{background:#f3c2bd}
+.pal{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.pal button{border:2px solid var(--wood);background:var(--parch);border-radius:8px;padding:8px 14px;min-height:48px;font-size:19px;color:var(--ink)}
+.pal i{display:inline-block;width:44px;height:14px;vertical-align:middle;margin-right:8px}
+.pal i.u-o{text-decoration:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='14'%3E%3Cpath d='M0 9 Q3 3 6 9 T12 9' fill='none' stroke='%23111' stroke-width='2.5'/%3E%3C/svg%3E") repeat-x}
+.chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.chars label{display:block;font-size:17px;color:#6b4a2b}
+.chars select{width:100%;font:inherit;font-size:20px;padding:8px;border-radius:8px;border:2px solid var(--wood);background:#fffaf0;min-height:48px}
+.chars select.ok{border-color:var(--green);background:#e3f1dc}.chars select.bad{border-color:var(--red);background:#f8dcd8}
+.msg{font-size:24px;min-height:34px;margin-top:10px}
+/* survival */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.ins h3{font:400 30px/1.1 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.ins .lst{position:relative}
+.strip{display:flex;gap:12px;align-items:center;background:#fffaf0;border:2px dashed #8a5a2b;border-radius:8px;padding:10px 14px;margin-bottom:8px;font-size:clamp(19px,1.6vw,24px);transition:transform .6s ease,background .3s}
+.strip .k{font:400 24px Georgia,"Times New Roman",serif;width:36px;height:36px;border-radius:50%;background:var(--parch2);display:grid;place-items:center;flex:none;color:transparent}
+.ordered .strip .k{color:var(--wood);background:var(--gold2)}
+.strip .c{flex:none;margin-left:auto;font:700 22px Georgia;color:#fff;background:var(--red);border-radius:8px;width:40px;height:40px;display:grid;place-items:center;visibility:hidden}
+.cx .strip.isC{background:#fbe3df}.cx .strip.isC .c{visibility:visible}
+.sos{margin-top:26px;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center;background:#0d355014;border-radius:14px;padding:18px 22px}
+.sos .big{font:400 64px/1 Georgia,"Times New Roman",serif;color:var(--red)}
+.saved{font:400 clamp(30px,3vw,46px)/1.1 Georgia,"Times New Roman",serif;color:var(--green);animation:in .6s}
+/* rock */
+.cs{background:#fff8;border-radius:12px;padding:14px 18px;margin-bottom:14px;border-left:8px solid var(--wood)}
+.cs .who{font-size:18px;color:#6b4a2b;font-style:italic;margin-bottom:4px}
+.line{font-size:clamp(28px,2.6vw,40px);display:flex;flex-wrap:wrap;align-items:baseline;row-gap:6px}
+.gapb{width:30px;height:48px;border:0;background:transparent;border-radius:6px;font:700 inherit;color:var(--red);padding:0;position:relative}
+.gapb::after{content:"";position:absolute;left:50%;bottom:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#8a5a2b55}
+.gapb.on::after{display:none}
+.gapb:hover{background:#f0c75e55}
+.gapb.good{background:#cfe8c7}.gapb.miss{background:#f3c2bd}
+/* chest */
+.chest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:30px;align-items:center}
+.chest svg{width:100%;max-height:60vh}
+#lid{transform-origin:110px 150px;transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)}
+.opened #lid{transform:rotate(-38deg) translateY(-14px)}
+.glow{opacity:0;transition:opacity 1s .5s}.opened .glow{opacity:1}
+.coin{opacity:0}.opened .coin{animation:coin 1.4s ease-out forwards}
+@keyframes coin{0%{opacity:0;transform:translateY(30px)}30%{opacity:1}100%{opacity:1;transform:translateY(0)}}
+.treasure{font:400 clamp(34px,3.6vw,58px)/1.1 Georgia,"Times New Roman",serif;color:var(--wood);opacity:0;transition:opacity 1s 1.2s}
+.opened .treasure{opacity:1}
+.treasure b{color:var(--red);font-weight:400}
+@media(max-width:900px){.mapwrap,.two,.chest{grid-template-columns:minmax(0,1fr)}.sos{grid-template-columns:1fr}body{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="ship" viewBox="0 0 140 110" aria-hidden="true"><path d="M10 72h120l-18 26H28Z" fill="#c99a2e"/><path d="M70 72V6" stroke="#f3e4c0" stroke-width="5"/><path d="M74 12q40 28 0 54Z" fill="#f3e4c0"/><path d="M66 16q-36 24 0 48Z" fill="#e6cf9c"/><path d="M70 6l26 7-26 7Z" fill="#a8322b"/><path d="M0 104q12-8 24 0t24 0 24 0 24 0 24 0 24 0" fill="none" stroke="#7fb3cf" stroke-width="4"/></svg>
+  <h1>Остров Синтаксис</h1>
+  <div class="snd"><button id="sea" aria-pressed="false">Шум моря</button><button id="storm">Шторм</button></div>
+</header>
+<nav role="tablist" id="tabs"></nav>
+<main>
+
+<section id="t-map" class="sheet">
+  <h2>Карта капитана Грамматикуса</h2>
+  <p class="sub">Нажмите на номер части, когда экипаж её нашёл.</p>
+  <div class="mapwrap">
+    <div id="mapbox"><svg class="map" viewBox="0 0 1200 800" role="img" aria-label="Карта острова Синтаксис">
+<defs><radialGradient id="vg" cx="50%" cy="50%" r="70%"><stop offset="55%" stop-color="#efdcb4"/><stop offset="100%" stop-color="#c49a5c"/></radialGradient><radialGradient id="isl" cx="55%" cy="45%" r="60%"><stop offset="0%" stop-color="#ead09a"/><stop offset="100%" stop-color="#d2ae6c"/></radialGradient></defs>
+<rect width="1200" height="800" fill="url(#vg)"/>
+<rect x="14" y="14" width="1172" height="772" fill="none" stroke="#6b4423" stroke-width="4"/>
+<rect x="24" y="24" width="1152" height="752" fill="none" stroke="#6b4423" stroke-width="1.5"/>
+<path d="M153 82 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M654 682 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M810 704 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M730 43 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M259 525 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M140 243 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M608 152 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M185 190 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M589 160 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M590 743 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M329 104 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M495 694 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M497 32 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M1013 623 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M597 24 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M1114 398 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M672 148 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M1075 652 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M130 487 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M232 513 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M840 83 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M410 88 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M352 132 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M127 124 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M20 600 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M227 392 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M72 92 q8 -7 16 0 t16 0" fill="none" stroke="#7a8f8c" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+<path d="M330 230 C 380 150 520 120 640 140 C 760 120 900 150 960 220 C 1040 300 1030 420 990 500 C 950 600 860 660 730 670 C 610 690 470 680 380 620 C 300 570 290 500 320 450 C 380 430 400 390 360 350 C 320 320 300 280 330 230Z" fill="none" stroke="#9fb4ad" stroke-width="22" opacity=".45"/>
+<path d="M330 230 C 380 150 520 120 640 140 C 760 120 900 150 960 220 C 1040 300 1030 420 990 500 C 950 600 860 660 730 670 C 610 690 470 680 380 620 C 300 570 290 500 320 450 C 380 430 400 390 360 350 C 320 320 300 280 330 230Z" fill="url(#isl)" stroke="#6b4423" stroke-width="4"/>
+<g transform="translate(560 250) scale(1)">
+<path d="M-40 0 L0 -55 L40 0Z" fill="#c9a66b" stroke="#6b4423" stroke-width="3"/>
+<path d="M0 -55 L8 0 L40 0Z" fill="#b08a52"/></g>
+<g transform="translate(620 235) scale(1.2)">
+<path d="M-40 0 L0 -55 L40 0Z" fill="#c9a66b" stroke="#6b4423" stroke-width="3"/>
+<path d="M0 -55 L8 0 L40 0Z" fill="#b08a52"/></g>
+<g transform="translate(690 255) scale(0.9)">
+<path d="M-40 0 L0 -55 L40 0Z" fill="#c9a66b" stroke="#6b4423" stroke-width="3"/>
+<path d="M0 -55 L8 0 L40 0Z" fill="#b08a52"/></g>
+<g transform="translate(560 560) scale(1)">
+<path d="M0 0 C 4 -25 2 -45 10 -70" stroke="#6b4423" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M10 -70 C -10 -85 -30 -78 -40 -62 C -22 -70 -8 -70 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C 30 -88 50 -82 58 -66 C 40 -72 26 -72 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 0 -95 18 -104 30 -100 C 18 -92 14 -82 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C -18 -60 -26 -44 -24 -34 C -14 -48 -2 -60 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 34 -60 40 -46 38 -36 C 28 -50 20 -60 10 -70Z" fill="#4f7a3a"/>
+<ellipse cx="0" cy="2" rx="22" ry="5" fill="#000" opacity=".12"/></g>
+<g transform="translate(620 585) scale(1.15)">
+<path d="M0 0 C 4 -25 2 -45 10 -70" stroke="#6b4423" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M10 -70 C -10 -85 -30 -78 -40 -62 C -22 -70 -8 -70 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C 30 -88 50 -82 58 -66 C 40 -72 26 -72 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 0 -95 18 -104 30 -100 C 18 -92 14 -82 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C -18 -60 -26 -44 -24 -34 C -14 -48 -2 -60 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 34 -60 40 -46 38 -36 C 28 -50 20 -60 10 -70Z" fill="#4f7a3a"/>
+<ellipse cx="0" cy="2" rx="22" ry="5" fill="#000" opacity=".12"/></g>
+<g transform="translate(680 555) scale(0.95)">
+<path d="M0 0 C 4 -25 2 -45 10 -70" stroke="#6b4423" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M10 -70 C -10 -85 -30 -78 -40 -62 C -22 -70 -8 -70 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C 30 -88 50 -82 58 -66 C 40 -72 26 -72 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 0 -95 18 -104 30 -100 C 18 -92 14 -82 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C -18 -60 -26 -44 -24 -34 C -14 -48 -2 -60 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 34 -60 40 -46 38 -36 C 28 -50 20 -60 10 -70Z" fill="#4f7a3a"/>
+<ellipse cx="0" cy="2" rx="22" ry="5" fill="#000" opacity=".12"/></g>
+<g transform="translate(520 610) scale(0.85)">
+<path d="M0 0 C 4 -25 2 -45 10 -70" stroke="#6b4423" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M10 -70 C -10 -85 -30 -78 -40 -62 C -22 -70 -8 -70 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C 30 -88 50 -82 58 -66 C 40 -72 26 -72 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 0 -95 18 -104 30 -100 C 18 -92 14 -82 10 -70Z" fill="#4f7a3a"/>
+<path d="M10 -70 C -18 -60 -26 -44 -24 -34 C -14 -48 -2 -60 10 -70Z" fill="#5d8a45"/>
+<path d="M10 -70 C 34 -60 40 -46 38 -36 C 28 -50 20 -60 10 -70Z" fill="#4f7a3a"/>
+<ellipse cx="0" cy="2" rx="22" ry="5" fill="#000" opacity=".12"/></g>
+<g transform="translate(925 470) scale(1.1)">
+<path d="M-50 0 L-30 -70 L-5 -95 L20 -60 L45 -78 L65 0Z" fill="#8c7b68" stroke="#4b3b2b" stroke-width="3"/>
+<path d="M-5 -95 L5 -40 L20 -60Z M45 -78 L40 -20 L65 0Z" fill="#6e5f4e"/>
+<path d="M-30 -70 L-20 -30 L-50 0Z" fill="#a69580"/></g>
+<g transform="translate(860 500) scale(0.7)">
+<path d="M-50 0 L-30 -70 L-5 -95 L20 -60 L45 -78 L65 0Z" fill="#8c7b68" stroke="#4b3b2b" stroke-width="3"/>
+<path d="M-5 -95 L5 -40 L20 -60Z M45 -78 L40 -20 L65 0Z" fill="#6e5f4e"/>
+<path d="M-30 -70 L-20 -30 L-50 0Z" fill="#a69580"/></g>
+<g transform="translate(160 670) scale(1)">
+<path d="M-70 0 L70 0 L52 30 L-55 30Z" fill="#6b4423" stroke="#3a2412" stroke-width="3"/>
+<line x1="0" y1="0" x2="0" y2="-110" stroke="#3a2412" stroke-width="5"/>
+<path d="M4 -100 Q50 -70 4 -20Z" fill="#f4ead2" stroke="#3a2412" stroke-width="2.5"/>
+<path d="M-4 -95 Q-48 -62 -4 -25Z" fill="#efe2c4" stroke="#3a2412" stroke-width="2.5"/>
+<path d="M0 -110 L34 -102 L0 -94Z" fill="#b8322c"/>
+<path d="M-90 38 q12 -8 24 0 t24 0 t24 0 t24 0 t24 0 t24 0 t24 0" fill="none" stroke="#5c7d8a" stroke-width="3"/></g>
+<g transform="translate(1040 700) scale(0.9)">
+<path d="M-60 0 C -60 -38 30 -42 50 -8 L80 -30 L76 0 L84 22 L50 6 C 30 30 -60 30 -60 0Z" fill="#3f6f8f" stroke="#1f3b4d" stroke-width="3"/>
+<circle cx="-34" cy="-6" r="4" fill="#1f3b4d"/>
+<path d="M-30 -36 C -36 -56 -20 -60 -26 -74 M-30 -36 C -20 -52 -6 -50 -6 -64" stroke="#3f6f8f" stroke-width="3" fill="none"/></g>
+<g transform="translate(90 520) scale(0.9)" stroke="#a67c00" stroke-width="6" fill="none" stroke-linecap="round">
+<circle cx="0" cy="-40" r="9"/><line x1="0" y1="-31" x2="0" y2="30"/><line x1="-18" y1="-16" x2="18" y2="-16"/>
+<path d="M-32 10 C -28 34 28 34 32 10"/></g>
+<g><circle cx="1080" cy="140" r="68.39999999999999" fill="none" stroke="#6b4423" stroke-width="2"/>
+<circle cx="1080" cy="140" r="57.6" fill="none" stroke="#6b4423" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M1080 140 L1075.0 128.0 L1080.0 68.0 L1085.0 128.0Z" fill="#8a5a2b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1085.0 128.0 L1108.0 112.0 L1092.0 135.0Z" fill="#c9a66b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1092.0 135.0 L1152.0 140.0 L1092.0 145.0Z" fill="#8a5a2b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1092.0 145.0 L1108.0 168.0 L1085.0 152.0Z" fill="#c9a66b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1085.0 152.0 L1080.0 212.0 L1075.0 152.0Z" fill="#8a5a2b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1075.0 152.0 L1052.0 168.0 L1068.0 145.0Z" fill="#c9a66b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1068.0 145.0 L1008.0 140.0 L1068.0 135.0Z" fill="#8a5a2b" stroke="#4b3b2b" stroke-width="1.5"/><path d="M1080 140 L1068.0 135.0 L1052.0 112.0 L1075.0 128.0Z" fill="#c9a66b" stroke="#4b3b2b" stroke-width="1.5"/><circle cx="1080" cy="140" r="6" fill="#a67c00"/>
+<text x="1080" y="60" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" font-weight="bold" fill="#4b3b2b">С</text>
+<text x="1080" y="238" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="#4b3b2b">Ю</text>
+<text x="1168" y="148" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="#4b3b2b">В</text>
+<text x="992" y="148" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="#4b3b2b">З</text></g>
+<path d="M230 640 C 300 600 300 480 290 400 C 320 360 420 400 470 460 C 520 520 560 520 610 500 C 700 470 780 470 850 430 C 900 380 820 300 700 250 C 680 240 660 230 650 225" fill="none" stroke="#b8322c" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round"/>
+<g><path d="M60 60 L380 60 C 395 60 395 140 380 140 L60 140 C 45 140 45 60 60 60Z" fill="#f4e6c4" stroke="#6b4423" stroke-width="3"/><path d="M60 60 C 40 60 40 85 60 85" fill="none" stroke="#6b4423" stroke-width="3"/><text x="220" y="96" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="bold" fill="#3a2412">Остров</text><text x="220" y="128" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="34" font-weight="bold" fill="#3a2412">Синтаксис</text></g>
+<text x="250" y="330" transform="rotate(-8 250 330)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="32" font-style="italic" font-weight="bold" fill="#3a2412" stroke="#f3e5c4" stroke-width="5" paint-order="stroke">Бухта Основ</text>
+<text x="600" y="665" transform="rotate(0 600 665)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-style="italic" font-weight="bold" fill="#3a2412" stroke="#f3e5c4" stroke-width="5" paint-order="stroke">Остров Выживания</text>
+<text x="915" y="345" transform="rotate(6 915 345)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-style="italic" font-weight="bold" fill="#3a2412" stroke="#f3e5c4" stroke-width="5" paint-order="stroke">Скала Посланий</text>
+<text x="200" y="762" transform="rotate(0 200 762)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" font-style="italic" font-weight="bold" fill="#3a2412" stroke="#f3e5c4" stroke-width="5" paint-order="stroke">Корабль «Синтаксис»</text>
+<g id="xmark"><path d="M620 195 L680 255 M680 195 L620 255" stroke="#b8322c" stroke-width="14" stroke-linecap="round"/><text x="650" y="300" transform="rotate(0 650 300)" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-style="italic" font-weight="bold" fill="#b8322c" stroke="#f3e5c4" stroke-width="5" paint-order="stroke">Сундук</text></g>
+<defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="#d9bf8a"/><line x1="0" y1="0" x2="0" y2="14" stroke="#c4a46a" stroke-width="5"/></pattern></defs><g class="fog" id="fog1" data-p="1"><polygon points="0,430 380,400 470,800 0,800" fill="url(#hatch)" stroke="#d9bf8a" stroke-width="4"/><polygon points="0,430 380,400 470,800 0,800" fill="none" stroke="#6b4423" stroke-width="2" stroke-dasharray="10 8"/><circle cx="180" cy="620" r="56" fill="#3b2414"/><text x="180" y="642" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#f0c75e">1</text></g><g class="fog" id="fog2" data-p="2"><polygon points="0,0 420,0 380,400 0,430" fill="url(#hatch)" stroke="#d9bf8a" stroke-width="4"/><polygon points="0,0 420,0 380,400 0,430" fill="none" stroke="#6b4423" stroke-width="2" stroke-dasharray="10 8"/><circle cx="190" cy="200" r="56" fill="#3b2414"/><text x="190" y="222" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#f0c75e">2</text></g><g class="fog" id="fog3" data-p="3"><polygon points="380,400 760,380 820,800 470,800" fill="url(#hatch)" stroke="#d9bf8a" stroke-width="4"/><polygon points="380,400 760,380 820,800 470,800" fill="none" stroke="#6b4423" stroke-width="2" stroke-dasharray="10 8"/><circle cx="610" cy="600" r="56" fill="#3b2414"/><text x="610" y="622" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#f0c75e">3</text></g><g class="fog" id="fog4" data-p="4"><polygon points="820,0 1200,0 1200,800 820,800 760,380" fill="url(#hatch)" stroke="#d9bf8a" stroke-width="4"/><polygon points="820,0 1200,0 1200,800 820,800 760,380" fill="none" stroke="#6b4423" stroke-width="2" stroke-dasharray="10 8"/><circle cx="1010" cy="400" r="56" fill="#3b2414"/><text x="1010" y="422" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#f0c75e">4</text></g><g class="fog" id="fog5" data-p="5"><polygon points="420,0 820,0 760,380 380,400" fill="url(#hatch)" stroke="#d9bf8a" stroke-width="4"/><polygon points="420,0 820,0 760,380 380,400" fill="none" stroke="#6b4423" stroke-width="2" stroke-dasharray="10 8"/><circle cx="600" cy="190" r="56" fill="#3b2414"/><text x="600" y="212" text-anchor="middle" font-family="Georgia, serif" font-size="64" fill="#f0c75e">5</text></g></svg></div>
+    <div>
+      <div class="pieces" id="pieces"></div>
+      <p class="found" id="found"></p>
+      <button class="btn ghost" id="mapReset">Закрыть карту заново</button>
+    </div>
+  </div>
+</section>
+
+<section id="t-keep" class="sheet" hidden>
+  <h2>Вопросы на засыпку</h2>
+  <p class="sub">Хранитель задаёт вопрос классу. Ответ открывайте после устного ответа.</p>
+  <div class="chips" id="chips"></div>
+  <div class="card" id="kcard"></div>
+</section>
+
+<section id="t-bay" class="sheet" hidden>
+  <h2>Бухта Основ</h2>
+  <div class="sw" role="group"><button data-m="b" aria-pressed="true">Основы</button><button data-m="p" aria-pressed="false">Синтаксический разбор</button></div>
+  <div id="bayB">
+    <p class="sub">Ученик называет ответ, потом нажимает на предложение: появятся основа и П или С.</p>
+    <div id="baylist"></div>
+    <div class="row"><button class="btn ghost" id="bayHide">Скрыть ответы</button></div>
+  </div>
+  <div id="bayP" hidden>
+    <p class="sub">1) Выберите слово, 2) выберите линию. Затем характеристика и «Проверить».</p>
+    <div class="parse" id="parse"></div>
+    <div class="pal" id="pal"></div>
+    <div class="chars" id="chars"></div>
+    <div class="row"><button class="btn gold" id="pCheck">Проверить</button><button class="btn ghost" id="pShow">Показать ответ</button><button class="btn ghost" id="pReset">Стереть</button></div>
+    <p class="msg" id="pMsg"></p>
+  </div>
+</section>
+
+<section id="t-mail" class="sheet" hidden>
+  <h2>Пассажирская почта</h2>
+  <p class="sub">Гость читает предложение, экипажи называют основу. Затем откройте ответ.</p>
+  <div id="maillist"></div>
+</section>
+
+<section id="t-surv" class="sheet" hidden>
+  <h2>Остров Выживания</h2>
+  <p class="sub">Шторм перепутал строки инструкций. Проверяем порядок и сложные предложения.</p>
+  <div class="two" id="ins"></div>
+  <div class="sos">
+    <div class="big">SOS</div>
+    <div><p style="margin:0 0 12px">Вестовые читают записки гостей. Экипажи находят основы и сложное предложение.</p>
+      <div class="row"><button class="btn red" id="saveBtn">Пассажиры спасены!</button><span id="saved"></span></div></div>
+  </div>
+</section>
+
+<section id="t-rock" class="sheet" hidden>
+  <h2>Скала Посланий</h2>
+  <p class="sub">Нажмите между словами, чтобы поставить или убрать запятую. Потом — «Проверить».</p>
+  <div id="rocklist"></div>
+</section>
+
+<section id="t-chest" class="sheet" hidden>
+  <h2>Сундук капитана</h2>
+  <div class="chest" id="chestbox">
+    <svg viewBox="0 0 220 220" aria-label="Сундук">
+      <ellipse class="glow" cx="110" cy="140" rx="100" ry="70" fill="#f0c75e" opacity=".5"/>
+      
+      <rect x="30" y="150" width="160" height="58" rx="6" fill="#6d4627" stroke="#2b1a0d" stroke-width="4"/>
+      <rect x="30" y="168" width="160" height="10" fill="#c99a2e"/><rect x="98" y="160" width="24" height="30" rx="4" fill="#c99a2e" stroke="#2b1a0d" stroke-width="3"/><circle cx="110" cy="172" r="4" fill="#2b1a0d"/>
+<g class="coin"><circle cx="62" cy="146" r="13" fill="#f0c75e" stroke="#9c7420" stroke-width="3"/><circle cx="88" cy="140" r="14" fill="#f6d77c" stroke="#9c7420" stroke-width="3"/><circle cx="116" cy="136" r="15" fill="#f0c75e" stroke="#9c7420" stroke-width="3"/><circle cx="144" cy="141" r="14" fill="#f6d77c" stroke="#9c7420" stroke-width="3"/><circle cx="166" cy="147" r="12" fill="#f0c75e" stroke="#9c7420" stroke-width="3"/><circle cx="102" cy="124" r="12" fill="#f6d77c" stroke="#9c7420" stroke-width="3"/><circle cx="130" cy="122" r="11" fill="#f0c75e" stroke="#9c7420" stroke-width="3"/></g>
+      <g id="lid"><path d="M30 150v-26q80-56 160 0v26Z" fill="#7a5130" stroke="#2b1a0d" stroke-width="4"/><path d="M30 138q80-48 160 0" fill="none" stroke="#c99a2e" stroke-width="9"/></g>
+    </svg>
+    <div>
+      <p class="treasure">Сокровище найдено!<br>Имя ему — <b>ЗНАНИЕ</b>.<br><span style="font-size:.6em">Почётные хранители острова Синтаксис</span></p>
+      <div class="row" style="margin-top:20px"><button class="btn gold" id="chestBtn">Открыть сундук</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const TABS = [['map','Карта'],['keep','Хранители'],['bay','Бухта Основ'],['mail','Почта'],['surv','Остров Выживания'],['rock','Скала Посланий'],['chest','Сундук']];
+const tabs = $('#tabs');
+tabs.innerHTML = TABS.map(([id,n],i)=>`<button role="tab" data-t="${id}" aria-selected="${i===0}">${n}</button>`).join('');
+function show(id){
+  for(const [k] of TABS){ $('#t-'+k).hidden = k!==id; }
+  tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected', b.dataset.t===id));
+}
+tabs.addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.t); });
+
+/* ---------- map ---------- */
+const PNAMES = ['после сценки','Бухта Основ','компас, северная стена','бутылка SOS','Скала Посланий'];
+const open = new Set();
+const pieces = $('#pieces');
+pieces.innerHTML = PNAMES.map((n,i)=>`<button data-p="${i+1}"><b>${i+1}</b><span>${n}</span></button>`).join('');
+function renderMap(){
+  for(let i=1;i<=5;i++){
+    $('#fog'+i).classList.toggle('open', open.has(i));
+    pieces.querySelector(`[data-p="${i}"]`).classList.toggle('open', open.has(i));
+  }
+  const all = open.size===5;
+  $('#mapbox').classList.toggle('done', all);
+  $('#found').textContent = all ? 'Карта собрана! Крест указывает на сундук!' : `Собрано частей: ${open.size} из 5`;
+}
+pieces.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const p=+b.dataset.p; open.has(p)?open.delete(p):open.add(p); renderMap(); });
+$('#mapbox').addEventListener('click', e=>{ const f=e.target.closest('.fog'); if(!f) return; open.add(+f.dataset.p); renderMap(); });
+$('#mapReset').addEventListener('click', ()=>{ open.clear(); renderMap(); });
+renderMap();
+
+/* ---------- keepers ---------- */
+const K = [
+ [1,'после послания','Может ли предложение состоять из одного слова?','Да, если оно выражает законченную мысль: «Земля!», «Светает».'],
+ [4,'после послания','Может ли вопросительное предложение быть одновременно восклицательным?','Да: «Неужели это сокровище?!» В конце ставятся два знака: ?!'],
+ [2,'Бухта Основ','«На мачте сидела чайка». Какое слово здесь подлежащее? Не торопитесь с первым словом!','Чайка (кто сидела?). Подлежащее не всегда стоит в начале предложения.'],
+ [5,'Бухта Основ','Сделайте предложение «Пираты пели» распространённым: добавьте два слова. Каким оно стало?','Например: «Весёлые пираты громко пели» — простое распространённое.'],
+ [6,'Бухта Основ','Всегда ли части сложного предложения соединяются союзом?','Нет. «Ветер стих, море успокоилось» — союза нет, но основ две, и между частями стоит запятая.'],
+ [3,'Бухта Основ, перед разбором','«Матрос мыл палубу шваброй». Каким членом предложения является слово «шваброй» и как его подчеркнуть?','Дополнение (мыл чем?). Подчёркивается пунктиром.'],
+ [7,'Скала Посланий','Если в предложении есть запятая, значит, оно обязательно сложное?','Нет. «Пираты пели, танцевали и смеялись» — простое, с однородными сказуемыми.'],
+];
+let kSel = 0, kOpen = false;
+const chips = $('#chips');
+chips.innerHTML = K.map((k,i)=>(i===0?'<span class="grp">После послания:</span>':i===2?'<span class="grp">Бухта Основ:</span>':i===6?'<span class="grp">Скала Посланий:</span>':'')+`<button class="chip" data-i="${i}" aria-pressed="${i===0}">${k[0]}</button>`).join('');
+function renderK(){
+  const [n,when,q,a] = K[kSel];
+  chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', +c.dataset.i===kSel));
+  $('#kcard').innerHTML = `<div class="who">Хранитель правила №${n} · <i style="font-size:.8em">${when}</i></div><div class="q">${q}</div>` +
+    (kOpen ? `<div class="ans">${a}</div>` : `<button class="btn gold" id="kShow">Показать ответ</button>`);
+}
+chips.addEventListener('click', e=>{ const c=e.target.closest('.chip'); if(!c) return; kSel=+c.dataset.i; kOpen=false; renderK(); });
+$('#kcard').addEventListener('click', e=>{ if(e.target.id==='kShow'){ kOpen=true; renderK(); } });
+renderK();
+
+/* ---------- sentences with grammar base ---------- */
+// word|p  word|s  plain word
+const BAY = [
+ ['В тихой бухте у старого причала покачивались|s рыбацкие лодки|p.','P','подлежащее в конце'],
+ ['Капитан|p и боцман|p склонились|s над картой.','P','однородные подлежащие'],
+ ['Когда над морем поднялось|s солнце|p, матросы|p подняли|s якорь.','C'],
+ ['Юнга|p посмотрел|s в подзорную трубу, увидел|s остров и радостно закричал|s.','P','ловушка: однородные сказуемые'],
+ ['Волны|p с шумом разбивались|s о скалы, а чайки|p кружили|s над мачтами.','C'],
+ ['Попугай|p кричал|s так громко, что вся команда|p проснулась|s.','C'],
+];
+const MAIL = [
+ ['Капитан|p знал|s, что сокровище|p близко|s.','C'],
+ ['Белые паруса|p и флаги|p весело трепетали|s на ветру.','P'],
+];
+const words = s => s.split(' ').map(w=>{ const m=w.match(/^([^|]+)\|([ps])(.*)$/); return m ? `<span class="w ${m[2]}">${m[1]}</span>${m[3]}` : w; }).join(' ');
+function sentList(el, arr, label){
+  el.innerHTML = arr.map(([s,t,trap],i)=>`<button class="sent" data-i="${i}"><span class="n">${i+1}.</span><span class="txt">${words(s)}</span>${trap?`<span class="trap">${trap}</span>`:''}<span class="tag ${t}">${t==='P'?'П':'С'}</span></button>`).join('');
+  el.addEventListener('click', e=>{ const b=e.target.closest('.sent'); if(b) b.classList.toggle('shown'); });
+}
+sentList($('#baylist'), BAY);
+$('#bayHide').addEventListener('click', ()=>document.querySelectorAll('#baylist .sent').forEach(b=>b.classList.remove('shown')));
+const ml = $('#maillist');
+ml.innerHTML = MAIL.map(([s,t],i)=>`<div class="cs"><div class="who">Конверт ${i+1}</div><div class="line" style="margin-bottom:12px"><span class="txtm" data-i="${i}">${words(s)}</span></div><button class="btn gold" data-i="${i}">Открыть ответ</button> <span class="ma" data-i="${i}"></span></div>`).join('');
+ml.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const i=+b.dataset.i;
+  ml.querySelector(`.txtm[data-i="${i}"]`).classList.add('shown');
+  ml.querySelector(`.ma[data-i="${i}"]`).innerHTML = `<span class="ans" style="display:inline-block;padding:8px 16px">${MAIL[i][1]==='C'?'Сложное: две основы':'Простое: одна основа'}</span>`; });
+
+/* ---------- bay mode switch ---------- */
+document.querySelectorAll('.sw button').forEach(b=>b.addEventListener('click', ()=>{
+  document.querySelectorAll('.sw button').forEach(x=>x.setAttribute('aria-pressed', x===b));
+  $('#bayB').hidden = b.dataset.m!=='b'; $('#bayP').hidden = b.dataset.m!=='p';
+}));
+
+/* ---------- parsing ---------- */
+const PW = [['Весёлые','o'],['матросы','p'],['быстро','ob'],['подняли','s'],['тяжёлый','o'],['якорь','d']];
+const U = [['p','подлежащее','u-p'],['s','сказуемое','u-s'],['o','определение','u-o'],['d','дополнение','u-d'],['ob','обстоятельство','u-ob'],['x','стереть','']];
+const UC = Object.fromEntries(U.map(u=>[u[0],u[2]]));
+let pSel = null; const pAns = {};
+$('#pal').innerHTML = U.map(([k,n,c])=>`<button data-u="${k}">${c?`<i class="${c}"></i>`:''}${n}</button>`).join('');
+const CH = [['Цель высказывания',['повествовательное','вопросительное','побудительное'],0],['Интонация',['невосклицательное','восклицательное'],0],['Количество основ',['простое','сложное'],0],['Второстепенные члены',['распространённое','нераспространённое'],0]];
+$('#chars').innerHTML = CH.map(([l,o],i)=>`<div><label for="ch${i}">${l}</label><select id="ch${i}"><option value="">— выберите —</option>${o.map((x,j)=>`<option value="${j}">${x}</option>`).join('')}</select></div>`).join('');
+function renderP(){
+  $('#parse').innerHTML = PW.map(([w],i)=>`<button data-i="${i}" class="${pSel===i?'sel':''}"><span class="${pAns[i]?UC[pAns[i]]:''}">${w}</span></button>`).join('') + '<span style="align-self:center">.</span>';
+}
+$('#parse').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; pSel=+b.dataset.i; $('#pMsg').textContent=''; renderP(); });
+$('#pal').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b||pSel===null) return; const u=b.dataset.u; if(u==='x') delete pAns[pSel]; else pAns[pSel]=u; pSel = pSel<PW.length-1 ? pSel+1 : null; renderP(); });
+$('#pCheck').addEventListener('click', ()=>{
+  renderP(); let good=0;
+  PW.forEach(([w,r],i)=>{ const b=$('#parse').querySelector(`[data-i="${i}"]`); const ok=pAns[i]===r; b.classList.add(ok?'ok':'bad'); if(ok) good++; }); const N=PW.length;
+  let cg=0; CH.forEach((c,i)=>{ const s=$('#ch'+i); const ok=s.value===String(c[2]); s.classList.toggle('ok',ok); s.classList.toggle('bad',!ok); if(ok) cg++; });
+  $('#pMsg').textContent = (good===N&&cg===4) ? 'Верно! Разбор выполнен без ошибок.' : `Члены предложения: ${good} из ${N} верно, характеристика: ${cg} из 4 верно. Исправьте красные места.`;
+  $('#pMsg').style.color = (good===N&&cg===4) ? 'var(--green)' : 'var(--red)';
+});
+$('#pShow').addEventListener('click', ()=>{ PW.forEach(([w,r],i)=>pAns[i]=r); CH.forEach((c,i)=>$('#ch'+i).value=String(c[2])); pSel=null; renderP(); $('#pCheck').click(); $('#pMsg').textContent='Матросы — подлежащее, подняли — сказуемое, весёлые — определение (матросы какие?), быстро — обстоятельство (подняли как?), якорь — дополнение (подняли что?), тяжёлый — определение (якорь какой?). Повествовательное, невосклицательное, простое, распространённое.'; });
+$('#pReset').addEventListener('click', ()=>{ for(const k in pAns) delete pAns[k]; pSel=0; CH.forEach((c,i)=>{const s=$('#ch'+i); s.value=''; s.className='';}); $('#pMsg').textContent=''; renderP(); });
+renderP();
+
+/* ---------- survival ---------- */
+const INS = [
+ ['«Золотой якорь» — компас', [
+  ['Матрос осторожно кладёт иглу на кружок из пробки.',4,0],
+  ['Когда игла останавливается, её концы показывают на север и на юг.',6,1],
+  ['Капитан наливает воду в широкую миску.',1,0],
+  ['Кружок плывёт по воде, а игла медленно поворачивается.',5,1],
+  ['Юнга берёт стальную иглу и магнит.',2,0],
+  ['Он тридцать раз проводит магнитом по игле в одну сторону, и игла становится магнитной.',3,1]]],
+ ['«Синий кит» — фильтр для воды', [
+  ['Последними матросы кладут мелкие камешки.',4,0],
+  ['Юнга кладёт в горлышко кусочек ваты.',2,0],
+  ['Вода становится светлее, но мудрый моряк всё равно кипятит её перед питьём.',6,1],
+  ['Матрос ставит обрезанную бутылку горлышком вниз в стакан.',1,0],
+  ['Капитан медленно льёт мутную воду, и она проходит через все слои.',5,1],
+  ['Потом он насыпает толчёный уголь, а сверху ложится слой песка.',3,1]]],
+];
+$('#ins').innerHTML = INS.map(([h,l],j)=>`<div class="ins" id="ins${j}"><h3>${h}</h3><div class="row" style="margin:6px 0 12px"><button class="btn gold" data-a="o" data-j="${j}">Порядок</button><button class="btn red" data-a="c" data-j="${j}">Сложные</button><button class="btn ghost" data-a="r" data-j="${j}">Сначала</button></div><div class="lst">${l.map(([s,n,c])=>`<div class="strip${c?' isC':''}" data-n="${n}"><span class="k">${n}</span><span>${s}</span><span class="c">С</span></div>`).join('')}</div></div>`).join('');
+function reorder(j, sorted){
+  const box = $('#ins'+j); const lst = box.querySelector('.lst'); const items=[...lst.children];
+  const first = new Map(items.map(el=>[el, el.getBoundingClientRect().top]));
+  const order = sorted ? [...items].sort((a,b)=>a.dataset.n-b.dataset.n) : INS[j][1].map(([s,n])=>items.find(el=>+el.dataset.n===n));
+  order.forEach(el=>lst.appendChild(el));
+  order.forEach(el=>{ const d = first.get(el)-el.getBoundingClientRect().top; el.style.transition='none'; el.style.transform=`translateY(${d}px)`; requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.transition=''; el.style.transform=''; })); });
+  box.classList.toggle('ordered', sorted);
+}
+$('#ins').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const j=+b.dataset.j;
+  if(b.dataset.a==='o') reorder(j,true);
+  if(b.dataset.a==='c') $('#ins'+j).classList.toggle('cx');
+  if(b.dataset.a==='r'){ reorder(j,false); $('#ins'+j).classList.remove('cx'); } });
+$('#saveBtn').addEventListener('click', ()=>{ $('#saved').innerHTML = '<span class="saved">Ура! Все пассажиры спасены! В бутылке — 4-я часть карты.</span>'; });
+
+/* ---------- rock (commas) ---------- */
+const ROCK = [
+ ['«Золотой якорь»','Если вы прошли все испытания то сокровище уже рядом.',[4],'Сложное: вы прошли; сокровище рядом.'],
+ ['«Синий кит»','Подойдите к доске но не открывайте сундук без ключа.',[2],'Простое с однородными сказуемыми: подойдите, не открывайте. Запятая перед «но» — но основа одна!'],
+ ['Лоцман Запятая','Ключ лежит там где живут книги.',[2],'Сложное: ключ лежит; книги живут.'],
+];
+const rl = $('#rocklist');
+rl.innerHTML = ROCK.map(([who,s,ok,ex],i)=>{ const w=s.split(' ');
+  return `<div class="cs" data-i="${i}"><div class="who">${i+1}-е предложение · проверяет ${who}</div><div class="line">${w.map((x,k)=>x+(k<w.length-1?`<button class="gapb" data-k="${k}" aria-label="запятая после слова ${x}"></button>`:'')).join('')}</div>
+  <div class="row" style="margin-top:10px"><button class="btn gold" data-a="check">Проверить</button><button class="btn ghost" data-a="show">Показать ответ</button><button class="btn ghost" data-a="clear">Стереть</button></div><p class="msg"></p></div>`; }).join('');
+rl.addEventListener('click', e=>{
+  const g=e.target.closest('.gapb'); const card=e.target.closest('.cs'); if(!card) return; const i=+card.dataset.i; const ok=ROCK[i][2];
+  if(g){ g.classList.toggle('on'); g.textContent = g.classList.contains('on')?',':''; card.querySelectorAll('.gapb').forEach(x=>x.classList.remove('good','miss')); card.querySelector('.msg').textContent=''; return; }
+  const b=e.target.closest('button'); if(!b) return;
+  const gaps=[...card.querySelectorAll('.gapb')];
+  if(b.dataset.a==='clear'){ gaps.forEach(x=>{x.classList.remove('on','good','miss'); x.textContent='';}); card.querySelector('.msg').textContent=''; return; }
+  if(b.dataset.a==='show') gaps.forEach(x=>{ const on=ok.includes(+x.dataset.k); x.classList.toggle('on',on); x.textContent=on?',':''; });
+  let right=true;
+  gaps.forEach(x=>{ const need=ok.includes(+x.dataset.k), on=x.classList.contains('on'); x.classList.remove('good','miss'); if(need&&on) x.classList.add('good'); else if(need!==on){ x.classList.add('miss'); right=false; } });
+  const m=card.querySelector('.msg'); m.style.color = right?'var(--green)':'var(--red)';
+  m.textContent = right ? 'Верно! ' + ROCK[i][3] : 'Есть ошибка: красным отмечено место, где запятая нужна или лишняя.';
+});
+
+/* ---------- chest ---------- */
+$('#chestBtn').addEventListener('click', ()=>{ const c=$('#chestbox'); c.classList.toggle('opened'); $('#chestBtn').textContent = c.classList.contains('opened') ? 'Закрыть сундук' : 'Открыть сундук'; });
+
+/* ---------- sounds (generated, no files) ---------- */
+let ac=null, seaNode=null;
+function noise(){ const len=ac.sampleRate*2, b=ac.createBuffer(1,len,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; const s=ac.createBufferSource(); s.buffer=b; s.loop=true; return s; }
+function ctx(){ try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return true; }catch(e){ return false; } }
+$('#sea').addEventListener('click', ()=>{
+  if(!ctx()) return; const b=$('#sea');
+  if(seaNode){ seaNode.stop(); seaNode=null; b.setAttribute('aria-pressed','false'); return; }
+  const n=noise(), f=ac.createBiquadFilter(), g=ac.createGain(), lfo=ac.createOscillator(), lg=ac.createGain();
+  f.type='lowpass'; f.frequency.value=600; g.gain.value=.18; lfo.frequency.value=.13; lg.gain.value=.14;
+  lfo.connect(lg); lg.connect(g.gain); n.connect(f); f.connect(g); g.connect(ac.destination); n.start(); lfo.start();
+  seaNode={stop(){ try{n.stop(); lfo.stop();}catch(e){} }}; b.setAttribute('aria-pressed','true');
+});
+$('#storm').addEventListener('click', ()=>{
+  if(!ctx()) return;
+  const n=noise(), f=ac.createBiquadFilter(), g=ac.createGain(), t=ac.currentTime;
+  f.type='lowpass'; f.frequency.setValueAtTime(400,t); f.frequency.linearRampToValueAtTime(1800,t+1.5); f.frequency.linearRampToValueAtTime(300,t+5);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.7,t+1); g.gain.setValueAtTime(.7,t+3.5); g.gain.linearRampToValueAtTime(0,t+5.2);
+  n.connect(f); f.connect(g); g.connect(ac.destination); n.start(t); n.stop(t+5.4);
+  for(const at of [0.8,2.6]){ const o=ac.createOscillator(), og=ac.createGain(); o.type='sawtooth'; o.frequency.value=45; og.gain.setValueAtTime(0,t+at); og.gain.linearRampToValueAtTime(.35,t+at+.05); og.gain.exponentialRampToValueAtTime(.001,t+at+1.4); o.connect(og); og.connect(ac.destination); o.start(t+at); o.stop(t+at+1.5); }
+});
+
+document.addEventListener('keydown', e=>{ if(e.target.tagName==='SELECT') return; const ids=TABS.map(t=>t[0]); const cur=ids.findIndex(id=>!$('#t-'+id).hidden);
+  if(e.key==='ArrowRight'&&cur<ids.length-1) show(ids[cur+1]); if(e.key==='ArrowLeft'&&cur>0) show(ids[cur-1]); });
+}
+</script>
+</body>
+</html>
