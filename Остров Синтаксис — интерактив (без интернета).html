@@ -256,6 +256,8 @@ section[hidden]{display:none}
   filter:drop-shadow(0 4px 0 #6b3a08) drop-shadow(0 10px 20px #0008);animation:toast 1.8s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,40px) scale(.3) rotate(-8deg)}25%{opacity:1;transform:translate(-50%,0) scale(1.1) rotate(2deg)}40%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50px) scale(1)}}
 
+#sndhint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;font:700 20px Georgia,serif;color:var(--wood);background:linear-gradient(180deg,#fff0a0,var(--gold2) 40%,var(--gold));border:0;border-radius:30px;padding:12px 26px;min-height:48px;box-shadow:0 4px 0 #8a5a08,0 8px 24px #0006;animation:hintP 1.6s ease-in-out infinite}
+@keyframes hintP{50%{transform:translateX(-50%) scale(1.06)}}
 @media(max-width:900px){.mapwrap,.two,.chest{grid-template-columns:minmax(0,1fr)}.sos{grid-template-columns:1fr}body{font-size:19px}header{flex-wrap:wrap}.snd{margin-left:0}.sun{width:34vw}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -467,7 +469,7 @@ section[hidden]{display:none}
 window.SFX = (()=>{
   let A=null, on=true, master=null;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function ac(){ try{ if(!A){ A=new (window.AudioContext||window.webkitAudioContext)(); master=A.createGain(); master.gain.value=.55; master.connect(A.destination);} if(A.state==='suspended') A.resume(); return A; }catch(e){ return null; } }
+  function ac(){ try{ if(!A){ A=new (window.AudioContext||window.webkitAudioContext)(); const comp=A.createDynamicsCompressor(); comp.threshold.value=-18; comp.ratio.value=4; master=A.createGain(); master.gain.value=1.6; master.connect(comp); comp.connect(A.destination);} if(A.state==='suspended') A.resume(); return A; }catch(e){ return null; } }
   function tone(f, t0, dur, {type='sine', vol=.3, to=null, attack=.01}={}){
     const a=ac(); if(!a||!on) return; const t=a.currentTime+t0, o=a.createOscillator(), g=a.createGain();
     o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
@@ -483,7 +485,7 @@ window.SFX = (()=>{
   }
   const bell=(f,t,v=.22,d=1.2)=>{ tone(f,t,d,{vol:v}); tone(f*2,t,d*.6,{vol:v*.35}); tone(f*3.01,t,d*.35,{vol:v*.15}); };
   return {
-    get on(){return on}, set on(v){on=v},
+    get on(){return on}, set on(v){on=v}, ctx: ac,
     reduce,
     tick(){ tone(1400,0,.06,{type:'triangle',vol:.12}); },
     click(){ tone(520,0,.09,{type:'triangle',vol:.16,to:780}); },
@@ -543,9 +545,22 @@ window.FX = (()=>{
 /* звуки по умолчанию; кнопка «Эффекты» включает и выключает их */
 (()=>{
   const b=document.getElementById('sfx'); if(!b) return;
-  try{ if(localStorage.getItem('sfx')==='0'){ SFX.on=false; } }catch(e){}
   const upd=()=>{ b.setAttribute('aria-pressed', SFX.on); b.textContent = SFX.on ? '🔊 Эффекты' : '🔇 Эффекты'; };
-  upd(); b.addEventListener('click',()=>{ SFX.on=!SFX.on; try{localStorage.setItem('sfx',SFX.on?'1':'0')}catch(e){} upd(); SFX.click(); });
+  upd(); b.addEventListener('click',()=>{ SFX.on=!SFX.on; upd(); SFX.click(); });
+})();
+
+/* включение звука при первом касании: браузеры не дают играть звук до действия пользователя */
+(()=>{
+  const hint=document.createElement('button'); hint.id='sndhint'; hint.type='button';
+  hint.textContent='🔊 Нажмите, чтобы включить звук'; document.body.appendChild(hint);
+  function unlock(){
+    const a=SFX.ctx(); if(!a) return;
+    try{ const b=a.createBuffer(1,1,22050), s=a.createBufferSource(); s.buffer=b; s.connect(a.destination); s.start(0); }catch(e){}
+    const done=()=>{ if(a.state==='running'){ hint.remove(); ['pointerdown','keydown','touchend'].forEach(ev=>removeEventListener(ev,unlock,true)); } };
+    if(a.resume) a.resume().then(done,done); else done();
+  }
+  ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,unlock,true));
+  hint.addEventListener('click',()=>setTimeout(()=>SFX.chime(),60));
 })();
 
 /* блики на воде */
@@ -741,7 +756,7 @@ $('#chestBtn').addEventListener('click', ()=>{ const c=$('#chestbox'); c.classLi
 /* ---------- sounds (generated, no files) ---------- */
 let ac=null, seaNode=null;
 function noise(){ const len=ac.sampleRate*2, b=ac.createBuffer(1,len,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; const s=ac.createBufferSource(); s.buffer=b; s.loop=true; return s; }
-function ctx(){ try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return true; }catch(e){ return false; } }
+function ctx(){ ac = SFX.ctx(); return !!ac; }
 $('#sea').addEventListener('click', ()=>{
   if(!ctx()) return; const b=$('#sea');
   if(seaNode){ seaNode.stop(); seaNode=null; b.setAttribute('aria-pressed','false'); return; }
