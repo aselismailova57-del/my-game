@@ -183,6 +183,7 @@ section[hidden]{display:none}
 .parse{font-size:clamp(34px,3.4vw,52px);display:flex;flex-wrap:wrap;gap:14px 22px;margin:10px 0 18px}
 .parse button{font:inherit;background:none;border:0;border-radius:10px;padding:2px 8px 12px;color:var(--ink);transition:background .3s,transform .2s}
 .parse button:hover{transform:translateY(-3px)}
+.parse .pn{align-self:center;margin-left:-20px}
 .parse button.sel{background:#ffd65a88;box-shadow:0 0 0 3px #e0a524;animation:selPulse 1.2s ease-in-out infinite}
 @keyframes selPulse{50%{box-shadow:0 0 0 6px #e0a52455}}
 .parse button.ok{background:#bff0c8;animation:okJump .5s cubic-bezier(.2,1.8,.4,1)}.parse button.bad{background:#f8c2bb;animation:wobble .5s}
@@ -256,6 +257,8 @@ section[hidden]{display:none}
   filter:drop-shadow(0 4px 0 #6b3a08) drop-shadow(0 10px 20px #0008);animation:toast 1.8s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,40px) scale(.3) rotate(-8deg)}25%{opacity:1;transform:translate(-50%,0) scale(1.1) rotate(2deg)}40%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50px) scale(1)}}
 
+#sndhint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;font:700 20px Georgia,serif;color:var(--wood);background:linear-gradient(180deg,#fff0a0,var(--gold2) 40%,var(--gold));border:0;border-radius:30px;padding:12px 26px;min-height:48px;box-shadow:0 4px 0 #8a5a08,0 8px 24px #0006;animation:hintP 1.6s ease-in-out infinite}
+@keyframes hintP{50%{transform:translateX(-50%) scale(1.06)}}
 @media(max-width:900px){.mapwrap,.two,.chest{grid-template-columns:minmax(0,1fr)}.sos{grid-template-columns:1fr}body{font-size:19px}header{flex-wrap:wrap}.snd{margin-left:0}.sun{width:34vw}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -404,14 +407,15 @@ section[hidden]{display:none}
 
 <section id="t-bay" class="sheet" hidden>
   <h2>Бухта Основ</h2>
-  <div class="sw" role="group"><button data-m="b" aria-pressed="true">Основы</button><button data-m="p" aria-pressed="false">Синтаксический разбор</button></div>
+  <div class="sw" role="group" id="baySw"><button data-m="b" aria-pressed="true">Основы</button><button data-m="p" aria-pressed="false">Синтаксический разбор</button></div>
   <div id="bayB">
     <p class="sub">Ученик называет ответ, потом нажимает на предложение: появятся основа и П или С.</p>
     <div id="baylist"></div>
     <div class="row"><button class="btn ghost" id="bayHide">Скрыть ответы</button></div>
   </div>
   <div id="bayP" hidden>
-    <p class="sub">1) Выберите слово, 2) выберите линию. Затем характеристика и «Проверить».</p>
+    <div class="sw" role="group" id="pSw"><button data-s="0" aria-pressed="true">Предложение 1</button><button data-s="1" aria-pressed="false">Предложение 2</button></div>
+    <p class="sub">1) Выберите слово, 2) выберите линию. Союзы не подчёркиваются: для них нажмите «стереть». Затем характеристика и «Проверить».</p>
     <div class="parse" id="parse"></div>
     <div class="pal" id="pal"></div>
     <div class="chars" id="chars"></div>
@@ -467,7 +471,7 @@ section[hidden]{display:none}
 window.SFX = (()=>{
   let A=null, on=true, master=null;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function ac(){ try{ if(!A){ A=new (window.AudioContext||window.webkitAudioContext)(); master=A.createGain(); master.gain.value=.55; master.connect(A.destination);} if(A.state==='suspended') A.resume(); return A; }catch(e){ return null; } }
+  function ac(){ try{ if(!A){ A=new (window.AudioContext||window.webkitAudioContext)(); const comp=A.createDynamicsCompressor(); comp.threshold.value=-18; comp.ratio.value=4; master=A.createGain(); master.gain.value=1.6; master.connect(comp); comp.connect(A.destination);} if(A.state==='suspended') A.resume(); return A; }catch(e){ return null; } }
   function tone(f, t0, dur, {type='sine', vol=.3, to=null, attack=.01}={}){
     const a=ac(); if(!a||!on) return; const t=a.currentTime+t0, o=a.createOscillator(), g=a.createGain();
     o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
@@ -483,7 +487,7 @@ window.SFX = (()=>{
   }
   const bell=(f,t,v=.22,d=1.2)=>{ tone(f,t,d,{vol:v}); tone(f*2,t,d*.6,{vol:v*.35}); tone(f*3.01,t,d*.35,{vol:v*.15}); };
   return {
-    get on(){return on}, set on(v){on=v},
+    get on(){return on}, set on(v){on=v}, ctx: ac,
     reduce,
     tick(){ tone(1400,0,.06,{type:'triangle',vol:.12}); },
     click(){ tone(520,0,.09,{type:'triangle',vol:.16,to:780}); },
@@ -543,9 +547,22 @@ window.FX = (()=>{
 /* звуки по умолчанию; кнопка «Эффекты» включает и выключает их */
 (()=>{
   const b=document.getElementById('sfx'); if(!b) return;
-  try{ if(localStorage.getItem('sfx')==='0'){ SFX.on=false; } }catch(e){}
   const upd=()=>{ b.setAttribute('aria-pressed', SFX.on); b.textContent = SFX.on ? '🔊 Эффекты' : '🔇 Эффекты'; };
-  upd(); b.addEventListener('click',()=>{ SFX.on=!SFX.on; try{localStorage.setItem('sfx',SFX.on?'1':'0')}catch(e){} upd(); SFX.click(); });
+  upd(); b.addEventListener('click',()=>{ SFX.on=!SFX.on; upd(); SFX.click(); });
+})();
+
+/* включение звука при первом касании: браузеры не дают играть звук до действия пользователя */
+(()=>{
+  const hint=document.createElement('button'); hint.id='sndhint'; hint.type='button';
+  hint.textContent='🔊 Нажмите, чтобы включить звук'; document.body.appendChild(hint);
+  function unlock(){
+    const a=SFX.ctx(); if(!a) return;
+    try{ const b=a.createBuffer(1,1,22050), s=a.createBufferSource(); s.buffer=b; s.connect(a.destination); s.start(0); }catch(e){}
+    const done=()=>{ if(a.state==='running'){ hint.remove(); ['pointerdown','keydown','touchend'].forEach(ev=>removeEventListener(ev,unlock,true)); } };
+    if(a.resume) a.resume().then(done,done); else done();
+  }
+  ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,unlock,true));
+  hint.addEventListener('click',()=>setTimeout(()=>SFX.chime(),60));
 })();
 
 /* блики на воде */
@@ -641,37 +658,47 @@ ml.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) ret
   ml.querySelector(`.ma[data-i="${i}"]`).innerHTML = `<span class="ans" style="display:inline-block;padding:8px 16px">${MAIL[i][1]==='C'?'Сложное: две основы':'Простое: одна основа'}</span>`; });
 
 /* ---------- bay mode switch ---------- */
-document.querySelectorAll('.sw button').forEach(b=>b.addEventListener('click', ()=>{
-  SFX.click(); document.querySelectorAll('.sw button').forEach(x=>x.setAttribute('aria-pressed', x===b));
+document.querySelectorAll('#baySw button').forEach(b=>b.addEventListener('click', ()=>{
+  SFX.click(); document.querySelectorAll('#baySw button').forEach(x=>x.setAttribute('aria-pressed', x===b));
   $('#bayB').hidden = b.dataset.m!=='b'; $('#bayP').hidden = b.dataset.m!=='p';
 }));
 
 /* ---------- parsing ---------- */
-const PW = [['Весёлые','o'],['матросы','p'],['быстро','ob'],['подняли','s'],['тяжёлый','o'],['якорь','d']];
+// слово, роль (p s o d ob; '' — не член предложения), знак после слова
+const PS = [
+ { w:[['Весёлые','o'],['матросы','p'],['быстро','ob'],['подняли','s'],['тяжёлый','o'],['якорь','d','.']], ch:[0,0,0,0],
+   show:'Матросы — подлежащее, подняли — сказуемое, весёлые — определение (матросы какие?), быстро — обстоятельство (подняли как?), якорь — дополнение (подняли что?), тяжёлый — определение (якорь какой?). Повествовательное, невосклицательное, простое, распространённое.' },
+ { w:[['Когда',''],['старый','o'],['капитан','p'],['развернул','s'],['карту','d',','],['матросы','p'],['радостно','ob'],['закричали','s','.']], ch:[0,0,1,0],
+   show:'Две основы: капитан развернул; матросы закричали. Старый — определение (капитан какой?), карту — дополнение (развернул что?), радостно — обстоятельство (закричали как?). «Когда» — союз, не подчёркивается. Части разделены запятой. Повествовательное, невосклицательное, сложное, распространённое.' },
+];
+let pIdx = 0, PW = PS[0].w;
 const U = [['p','подлежащее','u-p'],['s','сказуемое','u-s'],['o','определение','u-o'],['d','дополнение','u-d'],['ob','обстоятельство','u-ob'],['x','стереть','']];
 const UC = Object.fromEntries(U.map(u=>[u[0],u[2]]));
 let pSel = null; const pAns = {}; let pShowing = false;
 $('#pal').innerHTML = U.map(([k,n,c])=>`<button data-u="${k}">${c?`<i class="${c}"></i>`:''}${n}</button>`).join('');
-const CH = [['Цель высказывания',['повествовательное','вопросительное','побудительное'],0],['Интонация',['невосклицательное','восклицательное'],0],['Количество основ',['простое','сложное'],0],['Второстепенные члены',['распространённое','нераспространённое'],0]];
+const CH = [['Цель высказывания',['повествовательное','вопросительное','побудительное']],['Интонация',['невосклицательное','восклицательное']],['Количество основ',['простое','сложное']],['Второстепенные члены',['распространённое','нераспространённое']]];
 $('#chars').innerHTML = CH.map(([l,o],i)=>`<div><label for="ch${i}">${l}</label><select id="ch${i}"><option value="">— выберите —</option>${o.map((x,j)=>`<option value="${j}">${x}</option>`).join('')}</select></div>`).join('');
 function renderP(){
-  $('#parse').innerHTML = PW.map(([w],i)=>`<button data-i="${i}" class="${pSel===i?'sel':''}"><span class="${pAns[i]?UC[pAns[i]]:''}">${w}</span></button>`).join('') + '<span style="align-self:center">.</span>';
+  $('#parse').innerHTML = PW.map(([w,r,pn],i)=>`<button data-i="${i}" class="${pSel===i?'sel':''}"><span class="${pAns[i]?UC[pAns[i]]:''}">${w}</span></button>${pn?`<span class="pn">${pn}</span>`:''}`).join('');
 }
+function clearP(){ for(const k in pAns) delete pAns[k]; pSel=0; CH.forEach((c,i)=>{const s=$('#ch'+i); s.value=''; s.className='';}); const m=$('#pMsg'); m.textContent=''; m.classList.remove('win','lose'); renderP(); }
+$('#pSw').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; SFX.whoosh(); pIdx=+b.dataset.s; PW=PS[pIdx].w;
+  $('#pSw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', x===b)); clearP(); });
 $('#parse').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; SFX.tick(); pSel=+b.dataset.i; $('#pMsg').textContent=''; renderP(); });
 $('#pal').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b||pSel===null) return; SFX.click(); const u=b.dataset.u; if(u==='x') delete pAns[pSel]; else pAns[pSel]=u; pSel = pSel<PW.length-1 ? pSel+1 : null; renderP(); });
 $('#pCheck').addEventListener('click', ()=>{
-  renderP(); let good=0;
-  PW.forEach(([w,r],i)=>{ const b=$('#parse').querySelector(`[data-i="${i}"]`); const ok=pAns[i]===r; b.classList.add(ok?'ok':'bad'); if(ok) good++; }); const N=PW.length;
-  let cg=0; CH.forEach((c,i)=>{ const s=$('#ch'+i); const ok=s.value===String(c[2]); s.classList.toggle('ok',ok); s.classList.toggle('bad',!ok); if(ok) cg++; });
-  $('#pMsg').textContent = (good===N&&cg===4) ? 'Верно! Разбор выполнен без ошибок.' : `Члены предложения: ${good} из ${N} верно, характеристика: ${cg} из 4 верно. Исправьте красные места.`;
+  renderP(); let good=0; const ans=PS[pIdx].ch;
+  PW.forEach(([w,r],i)=>{ const b=$('#parse').querySelector(`[data-i="${i}"]`); const ok=(pAns[i]||'')===r; b.classList.add(ok?'ok':'bad'); if(ok) good++; }); const N=PW.length;
+  let cg=0; CH.forEach((c,i)=>{ const s=$('#ch'+i); const ok=s.value===String(ans[i]); s.classList.toggle('ok',ok); s.classList.toggle('bad',!ok); if(ok) cg++; });
+  $('#pMsg').textContent = (good===N&&cg===4) ? 'Верно! Разбор выполнен без ошибок.' : `Слова: ${good} из ${N} верно, характеристика: ${cg} из 4 верно. Исправьте красные места.`;
   $('#pMsg').style.color = (good===N&&cg===4) ? 'var(--green)' : 'var(--red)';
   const pm=$('#pMsg'); pm.classList.remove('win','lose'); void pm.offsetWidth;
   if(pShowing) return;
   if(good===N&&cg===4){ pm.classList.add('win'); SFX.correct(); setTimeout(()=>SFX.fanfare(),350); const [x,y]=FX.center($('#parse')); FX.confetti(x,y,140); FX.toast('Верно!'); }
   else { pm.classList.add('lose'); SFX.wrong(); }
 });
-$('#pShow').addEventListener('click', ()=>{ PW.forEach(([w,r],i)=>pAns[i]=r); CH.forEach((c,i)=>$('#ch'+i).value=String(c[2])); pSel=null; renderP(); pShowing=true; $('#pCheck').click(); pShowing=false; SFX.chime(); $('#pMsg').textContent='Матросы — подлежащее, подняли — сказуемое, весёлые — определение (матросы какие?), быстро — обстоятельство (подняли как?), якорь — дополнение (подняли что?), тяжёлый — определение (якорь какой?). Повествовательное, невосклицательное, простое, распространённое.'; });
-$('#pReset').addEventListener('click', ()=>{ SFX.whoosh(); for(const k in pAns) delete pAns[k]; pSel=0; CH.forEach((c,i)=>{const s=$('#ch'+i); s.value=''; s.className='';}); $('#pMsg').textContent=''; renderP(); });
+$('#pShow').addEventListener('click', ()=>{ for(const k in pAns) delete pAns[k]; PW.forEach(([w,r],i)=>{ if(r) pAns[i]=r; }); CH.forEach((c,i)=>$('#ch'+i).value=String(PS[pIdx].ch[i])); pSel=null; renderP(); pShowing=true; $('#pCheck').click(); pShowing=false; SFX.chime(); $('#pMsg').textContent=PS[pIdx].show; });
+$('#pReset').addEventListener('click', ()=>{ SFX.whoosh(); clearP(); });
 renderP();
 
 /* ---------- survival ---------- */
@@ -741,7 +768,7 @@ $('#chestBtn').addEventListener('click', ()=>{ const c=$('#chestbox'); c.classLi
 /* ---------- sounds (generated, no files) ---------- */
 let ac=null, seaNode=null;
 function noise(){ const len=ac.sampleRate*2, b=ac.createBuffer(1,len,ac.sampleRate), d=b.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1; const s=ac.createBufferSource(); s.buffer=b; s.loop=true; return s; }
-function ctx(){ try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return true; }catch(e){ return false; } }
+function ctx(){ ac = SFX.ctx(); return !!ac; }
 $('#sea').addEventListener('click', ()=>{
   if(!ctx()) return; const b=$('#sea');
   if(seaNode){ seaNode.stop(); seaNode=null; b.setAttribute('aria-pressed','false'); return; }
