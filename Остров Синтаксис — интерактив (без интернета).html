@@ -259,6 +259,16 @@ section[hidden]{display:none}
 
 #sndhint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;font:700 20px Georgia,serif;color:var(--wood);background:linear-gradient(180deg,#fff0a0,var(--gold2) 40%,var(--gold));border:0;border-radius:30px;padding:12px 26px;min-height:48px;box-shadow:0 4px 0 #8a5a08,0 8px 24px #0006;animation:hintP 1.6s ease-in-out infinite}
 @keyframes hintP{50%{transform:translateX(-50%) scale(1.06)}}
+.hint{display:flex;gap:18px;align-items:center;margin-top:22px;padding:18px 26px;border-radius:14px;position:relative;
+  background:linear-gradient(180deg,#fff9e0,#f6dfa0);border:3px solid #c9902e;box-shadow:0 0 0 4px #ffd65a55,0 10px 26px #b7793655;
+  animation:hintIn 1s cubic-bezier(.2,1.3,.4,1) both,hintGlow 2.4s 1s ease-in-out infinite}
+.hint::before,.hint::after{content:"";position:absolute;left:-6px;right:-6px;height:12px;border-radius:8px;background:linear-gradient(180deg,#d9a85a,#8a5a2b)}
+.hint::before{top:-8px}.hint::after{bottom:-8px}
+.hint .seal{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:radial-gradient(circle at 35% 30%,#ff8b7b,#b01e14 60%,#6d0f08);box-shadow:0 3px 6px #0006;animation:spin 8s linear infinite}
+.hint small{display:block;font:italic 18px Georgia,serif;color:#8a5a2b}
+.hint b{display:block;font:700 clamp(26px,2.6vw,40px)/1.15 Georgia,serif;color:var(--red)}
+@keyframes hintIn{0%{opacity:0;clip-path:inset(50% 0 50% 0);transform:scale(.9)}60%{opacity:1;clip-path:inset(0 0 0 0)}100%{transform:none;clip-path:inset(-20px -20px -20px -20px)}}
+@keyframes hintGlow{50%{box-shadow:0 0 0 8px #ffd65a88,0 10px 30px #e0a52477}}
 @media(max-width:900px){.mapwrap,.two,.chest{grid-template-columns:minmax(0,1fr)}.sos{grid-template-columns:1fr}body{font-size:19px}header{flex-wrap:wrap}.snd{margin-left:0}.sun{width:34vw}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -421,6 +431,7 @@ section[hidden]{display:none}
     <div class="chars" id="chars"></div>
     <div class="row"><button class="btn gold" id="pCheck">Проверить</button><button class="btn ghost" id="pShow">Показать ответ</button><button class="btn ghost" id="pReset">Стереть</button></div>
     <p class="msg" id="pMsg"></p>
+    <div id="hintBay"></div>
   </div>
 </section>
 
@@ -434,11 +445,13 @@ section[hidden]{display:none}
   <h2>Остров Выживания</h2>
   <p class="sub">Шторм перепутал строки инструкций. Проверяем порядок и сложные предложения.</p>
   <div class="two" id="ins"></div>
+  <div id="hintOrder"></div>
   <div class="sos">
     <div class="big"><svg viewBox="0 0 40 90" aria-hidden="true"><rect x="15" y="2" width="10" height="10" rx="2" fill="#a0652a"/><path d="M14 12h12v14c8 4 10 10 10 18v38q0 6-6 6H10q-6 0-6-6V44c0-8 2-14 10-18Z" fill="#7fe0d0" fill-opacity=".55" stroke="#1d7f6a" stroke-width="2.5"/><rect x="11" y="44" width="18" height="26" rx="2" fill="#fbefcf" transform="rotate(-8 20 57)"/><path d="M8 34q4-6 8-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>SOS</div>
     <div><p style="margin:0 0 12px">Вестовые читают записки гостей. Экипажи находят основы и сложное предложение.</p>
       <div class="row"><button class="btn red" id="saveBtn">Пассажиры спасены!</button><span id="saved"></span></div></div>
   </div>
+  <div id="hintSos"></div>
 </section>
 
 <section id="t-rock" class="sheet" hidden>
@@ -663,6 +676,17 @@ document.querySelectorAll('#baySw button').forEach(b=>b.addEventListener('click'
   $('#bayB').hidden = b.dataset.m!=='b'; $('#bayP').hidden = b.dataset.m!=='p';
 }));
 
+/* ---------- подсказки капитана ---------- */
+function showHint(slot, text, delay=0){
+  const box=$(slot); if(box.dataset.shown) return; box.dataset.shown='1';
+  setTimeout(()=>{
+    box.innerHTML=`<div class="hint" role="status"><span class="seal" aria-hidden="true">🧭</span><span><small>Подсказка капитана</small><b>${text}</b></span></div>`;
+    SFX.reveal(); setTimeout(()=>SFX.chime(),500);
+    box.scrollIntoView({behavior:'smooth',block:'center'});
+    setTimeout(()=>{ const [x,y]=FX.center(box); FX.sparkle(x,y,40); },600);
+  }, delay);
+}
+
 /* ---------- parsing ---------- */
 // слово, роль (p s o d ob; '' — не член предложения), знак после слова
 const PS = [
@@ -674,7 +698,7 @@ const PS = [
 let pIdx = 0, PW = PS[0].w;
 const U = [['p','подлежащее','u-p'],['s','сказуемое','u-s'],['o','определение','u-o'],['d','дополнение','u-d'],['ob','обстоятельство','u-ob'],['x','стереть','']];
 const UC = Object.fromEntries(U.map(u=>[u[0],u[2]]));
-let pSel = null; const pAns = {}; let pShowing = false;
+let pSel = null; const pAns = {}; let pShowing = false; const pSolved = new Set();
 $('#pal').innerHTML = U.map(([k,n,c])=>`<button data-u="${k}">${c?`<i class="${c}"></i>`:''}${n}</button>`).join('');
 const CH = [['Цель высказывания',['повествовательное','вопросительное','побудительное']],['Интонация',['невосклицательное','восклицательное']],['Количество основ',['простое','сложное']],['Второстепенные члены',['распространённое','нераспространённое']]];
 $('#chars').innerHTML = CH.map(([l,o],i)=>`<div><label for="ch${i}">${l}</label><select id="ch${i}"><option value="">— выберите —</option>${o.map((x,j)=>`<option value="${j}">${x}</option>`).join('')}</select></div>`).join('');
@@ -694,7 +718,8 @@ $('#pCheck').addEventListener('click', ()=>{
   $('#pMsg').style.color = (good===N&&cg===4) ? 'var(--green)' : 'var(--red)';
   const pm=$('#pMsg'); pm.classList.remove('win','lose'); void pm.offsetWidth;
   if(pShowing) return;
-  if(good===N&&cg===4){ pm.classList.add('win'); SFX.correct(); setTimeout(()=>SFX.fanfare(),350); const [x,y]=FX.center($('#parse')); FX.confetti(x,y,140); FX.toast('Верно!'); }
+  if(good===N&&cg===4){ pm.classList.add('win'); SFX.correct(); setTimeout(()=>SFX.fanfare(),350); const [x,y]=FX.center($('#parse')); FX.confetti(x,y,140); FX.toast('Верно!');
+    pSolved.add(pIdx); if(pSolved.size===PS.length) showHint('#hintBay','Вторая часть карты лежит в песке с ракушками', 1900); }
   else { pm.classList.add('lose'); SFX.wrong(); }
 });
 $('#pShow').addEventListener('click', ()=>{ for(const k in pAns) delete pAns[k]; PW.forEach(([w,r],i)=>{ if(r) pAns[i]=r; }); CH.forEach((c,i)=>$('#ch'+i).value=String(PS[pIdx].ch[i])); pSel=null; renderP(); pShowing=true; $('#pCheck').click(); pShowing=false; SFX.chime(); $('#pMsg').textContent=PS[pIdx].show; });
@@ -727,11 +752,12 @@ function reorder(j, sorted){
   order.forEach(el=>{ const d = first.get(el)-el.getBoundingClientRect().top; el.style.transition='none'; el.style.transform=`translateY(${d}px)`; requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.transition=''; el.style.transform=''; })); });
   box.classList.toggle('ordered', sorted);
 }
+const insOrdered = new Set();
 $('#ins').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const j=+b.dataset.j;
-  if(b.dataset.a==='o'){ reorder(j,true); SFX.whoosh(); setTimeout(()=>SFX.chime(),450); setTimeout(()=>{ const [x,y]=FX.center($('#ins'+j+' .lst')); FX.sparkle(x,y,30); },500); }
+  if(b.dataset.a==='o'){ reorder(j,true); insOrdered.add(j); if(insOrdered.size===INS.length) showHint('#hintOrder','Карта на северной стороне класса', 1300); SFX.whoosh(); setTimeout(()=>SFX.chime(),450); setTimeout(()=>{ const [x,y]=FX.center($('#ins'+j+' .lst')); FX.sparkle(x,y,30); },500); }
   if(b.dataset.a==='c'){ $('#ins'+j).classList.toggle('cx'); SFX.pop(); }
   if(b.dataset.a==='r'){ reorder(j,false); SFX.whoosh(); $('#ins'+j).classList.remove('cx'); } });
-$('#saveBtn').addEventListener('click', ()=>{ SFX.splash(); setTimeout(()=>SFX.fanfare(),200); FX.burst(); FX.toast('Спасены!'); $('#saved').innerHTML = '<span class="saved">Ура! Все пассажиры спасены! В бутылке — 4-я часть карты.</span>'; });
+$('#saveBtn').addEventListener('click', ()=>{ SFX.splash(); setTimeout(()=>SFX.fanfare(),200); FX.burst(); FX.toast('Спасены!'); $('#saved').innerHTML = '<span class="saved">Ура! Все пассажиры спасены! В бутылке — 4-я часть карты.</span>'; showHint('#hintSos','Задание и карта — в Скале Посланий', 2000); });
 
 /* ---------- rock (commas) ---------- */
 const ROCK = [
