@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Виды предложений</title>
+<style>
+  :root {
+    --bg: #f3f6fb; --card: #ffffff; --text: #1f2a3c; --muted: #5d6b82;
+    --accent: #3b6fe0; --accent-2: #7a4fd8; --ok: #1f9d55; --ok-bg: #e3f6ea;
+    --bad: #d64545; --bad-bg: #fde8e8; --border: #dbe2ee; --base: #fff3c4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141a24; --card: #1e2633; --text: #e8edf5; --muted: #9aa7bb;
+      --accent: #6d97ff; --accent-2: #a585ff; --ok: #45c47a; --ok-bg: #173826;
+      --bad: #ff7070; --bad-bg: #3d1d1d; --border: #2f3a4b; --base: #4a4020;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 18px; line-height: 1.45;
+    display: flex; justify-content: center; padding: 16px;
+  }
+  .wrap { width: 100%; max-width: 760px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; text-align: center; }
+  .sub { text-align: center; color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--muted); font-size: .95rem; }
+  .bar { height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; margin-bottom: 18px; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .3s; }
+  .sentence { font-size: 1.35rem; font-weight: 600; text-align: center; padding: 18px 10px; border-radius: 12px; background: var(--bg); margin-bottom: 16px; }
+  .question { font-weight: 600; margin: 6px 0 10px; text-align: center; }
+  .step { font-size: .85rem; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; text-align: center; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 12px; border: 2px solid var(--border);
+    background: var(--card); color: var(--text); padding: 14px 10px; font-weight: 600; transition: transform .08s, border-color .15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:active:not(:disabled) { transform: scale(.98); }
+  button:disabled { cursor: default; opacity: .85; }
+  button.ok { border-color: var(--ok); background: var(--ok-bg); }
+  button.bad { border-color: var(--bad); background: var(--bad-bg); }
+  .primary { background: var(--accent); color: #fff; border-color: var(--accent); width: 100%; margin-top: 14px; }
+  .primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .feedback { margin-top: 14px; padding: 14px; border-radius: 12px; display: none; }
+  .feedback.ok { display: block; background: var(--ok-bg); border: 1px solid var(--ok); }
+  .feedback.bad { display: block; background: var(--bad-bg); border: 1px solid var(--bad); }
+  .feedback b.t { display: block; margin-bottom: 4px; }
+  mark { background: var(--base); color: inherit; padding: 0 3px; border-radius: 4px; }
+  .rules { margin-top: 16px; font-size: .95rem; color: var(--muted); }
+  .rules summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .rules li { margin: 4px 0; }
+  .result { text-align: center; }
+  .big { font-size: 3rem; font-weight: 800; margin: 6px 0; }
+  .stars { font-size: 2rem; letter-spacing: 4px; }
+  .mistakes { text-align: left; margin-top: 14px; }
+  .mistakes li { margin-bottom: 8px; }
+  .hidden { display: none; }
+  @media (max-width: 480px) {
+    body { font-size: 16px; padding: 12px; }
+    .sentence { font-size: 1.15rem; }
+    .btns { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Распознай предложение!</h1>
+  <p class="sub">Простое или сложное · союзное или бессоюзное · с однородными членами или без · 5 класс</p>
+
+  <div class="card" id="game">
+    <div class="top"><span id="counter">Предложение 1 из 20</span><span id="score">Баллы: 0</span></div>
+    <div class="bar"><div id="progress"></div></div>
+    <div class="sentence" id="sentence"></div>
+    <div class="step" id="step"></div>
+    <div class="question" id="question"></div>
+    <div class="btns" id="btns"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="primary hidden" id="next">Дальше →</button>
+
+    <details class="rules">
+      <summary>Подсказка: как определить?</summary>
+      <ul>
+        <li><b>Простое</b> предложение — одна грамматическая основа (подлежащее + сказуемое).</li>
+        <li><b>Сложное</b> — две и больше грамматических основ.</li>
+        <li><b>Союзное</b> сложное — части связаны союзами: <i>и, а, но, что, когда, потому что…</i></li>
+        <li><b>Бессоюзное</b> сложное — части связаны только интонацией, союзов нет.</li>
+        <li><b>Однородные члены</b> — отвечают на один и тот же вопрос, относятся к одному слову, перечисляются (часто через запятую или с союзами <i>и, а, но</i>).</li>
+      </ul>
+    </details>
+  </div>
+
+  <div class="card result hidden" id="result">
+    <h2>Игра окончена!</h2>
+    <div class="stars" id="stars"></div>
+    <div class="big" id="final"></div>
+    <p id="verdict"></p>
+    <div class="mistakes" id="mistakes"></div>
+    <button class="primary" id="restart">Сыграть ещё раз</button>
+  </div>
+</div>
+
+<script>
+// kind: "simple" | "complex"; sub: для простых — "homo"/"nohomo", для сложных — "union"/"nounion"
+const DATA = [
+  // Простые без однородных членов
+  { s: "Утром над рекой поднялся густой туман.", kind: "simple", sub: "nohomo",
+    why: "Одна основа: <mark>туман поднялся</mark>. Однородных членов нет." },
+  { s: "Старый дуб растёт на краю поляны.", kind: "simple", sub: "nohomo",
+    why: "Одна основа: <mark>дуб растёт</mark>. Однородных членов нет." },
+  { s: "Мальчик долго смотрел в окно.", kind: "simple", sub: "nohomo",
+    why: "Одна основа: <mark>мальчик смотрел</mark>. Однородных членов нет." },
+  { s: "Весной в лесу распускаются первые подснежники.", kind: "simple", sub: "nohomo",
+    why: "Одна основа: <mark>подснежники распускаются</mark>. Однородных членов нет." },
+  { s: "Я прочитал интересную книгу о путешествиях.", kind: "simple", sub: "nohomo",
+    why: "Одна основа: <mark>я прочитал</mark>. Однородных членов нет." },
+
+  // Простые с однородными членами
+  { s: "В саду росли яблони, груши и сливы.", kind: "simple", sub: "homo",
+    why: "Одна основа: <mark>яблони, груши и сливы росли</mark>. Однородные подлежащие: <i>яблони, груши, сливы</i>." },
+  { s: "Ребята бегали, прыгали и громко смеялись.", kind: "simple", sub: "homo",
+    why: "Одна основа: <mark>ребята бегали, прыгали, смеялись</mark>. Однородные сказуемые: <i>бегали, прыгали, смеялись</i>." },
+  { s: "На столе лежали тетради, ручки и карандаши.", kind: "simple", sub: "homo",
+    why: "Одна основа: <mark>тетради, ручки и карандаши лежали</mark>. Однородные подлежащие." },
+  { s: "Солнце светило ярко, но не грело.", kind: "simple", sub: "homo",
+    why: "Одна основа: <mark>солнце светило, не грело</mark>. Однородные сказуемые соединены союзом <i>но</i>." },
+  { s: "Ветер шумел в листве и качал верхушки деревьев.", kind: "simple", sub: "homo",
+    why: "Одна основа: <mark>ветер шумел и качал</mark>. Однородные сказуемые соединены союзом <i>и</i>." },
+
+  // Сложные союзные
+  { s: "Наступила осень, и птицы улетели на юг.", kind: "complex", sub: "union",
+    why: "Две основы: <mark>осень наступила</mark>, <mark>птицы улетели</mark>. Части связаны союзом <i>и</i>." },
+  { s: "Я хотел пойти гулять, но начался дождь.", kind: "complex", sub: "union",
+    why: "Две основы: <mark>я хотел пойти</mark>, <mark>дождь начался</mark>. Части связаны союзом <i>но</i>." },
+  { s: "Мама сказала, что скоро придёт бабушка.", kind: "complex", sub: "union",
+    why: "Две основы: <mark>мама сказала</mark>, <mark>бабушка придёт</mark>. Части связаны союзом <i>что</i>." },
+  { s: "Когда мы пришли домой, уже стемнело.", kind: "complex", sub: "union",
+    why: "Две основы: <mark>мы пришли</mark>, <mark>стемнело</mark>. Части связаны союзом <i>когда</i>." },
+  { s: "Солнце скрылось за тучами, а ветер усилился.", kind: "complex", sub: "union",
+    why: "Две основы: <mark>солнце скрылось</mark>, <mark>ветер усилился</mark>. Части связаны союзом <i>а</i>." },
+
+  // Сложные бессоюзные
+  { s: "Светит солнце, поют птицы.", kind: "complex", sub: "nounion",
+    why: "Две основы: <mark>солнце светит</mark>, <mark>птицы поют</mark>. Союза нет — части связаны интонацией." },
+  { s: "Дул холодный ветер, падал мокрый снег.", kind: "complex", sub: "nounion",
+    why: "Две основы: <mark>ветер дул</mark>, <mark>снег падал</mark>. Союза нет." },
+  { s: "Прозвенел звонок, урок закончился.", kind: "complex", sub: "nounion",
+    why: "Две основы: <mark>звонок прозвенел</mark>, <mark>урок закончился</mark>. Союза нет." },
+  { s: "Мороз крепчал, деревья стояли в инее.", kind: "complex", sub: "nounion",
+    why: "Две основы: <mark>мороз крепчал</mark>, <mark>деревья стояли</mark>. Союза нет." },
+  { s: "Пришла весна, зазвенели ручьи.", kind: "complex", sub: "nounion",
+    why: "Две основы: <mark>весна пришла</mark>, <mark>ручьи зазвенели</mark>. Союза нет." },
+];
+
+const LABELS = {
+  simple: "Простое", complex: "Сложное",
+  homo: "С однородными членами", nohomo: "Без однородных членов",
+  union: "Союзное", nounion: "Бессоюзное",
+};
+
+const $ = id => document.getElementById(id);
+let order, idx, score, step, mistakes, wrongNow;
+
+// Короткие звуки через Web Audio (без файлов)
+let actx;
+function beep(good) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = good ? [660, 880] : [300, 220];
+    notes.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = good ? "triangle" : "sawtooth"; o.frequency.value = f;
+      const t = actx.currentTime + i * 0.12;
+      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.2);
+    });
+  } catch (e) {}
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function start() {
+  order = shuffle(DATA.slice()); idx = 0; score = 0; mistakes = [];
+  $("result").classList.add("hidden"); $("game").classList.remove("hidden");
+  show();
+}
+
+function show() {
+  const item = order[idx];
+  step = 1; wrongNow = false;
+  $("counter").textContent = `Предложение ${idx + 1} из ${order.length}`;
+  $("score").textContent = `Баллы: ${score}`;
+  $("progress").style.width = (idx / order.length * 100) + "%";
+  $("sentence").textContent = item.s;
+  $("feedback").className = "feedback"; $("feedback").innerHTML = "";
+  $("next").classList.add("hidden");
+  ask("Шаг 1 из 2", "Сколько грамматических основ? Это предложение…", ["simple", "complex"], item.kind);
+}
+
+function ask(stepText, q, options, correct) {
+  $("step").textContent = stepText;
+  $("question").textContent = q;
+  const box = $("btns"); box.innerHTML = "";
+  options.forEach(opt => {
+    const b = document.createElement("button");
+    b.textContent = LABELS[opt];
+    b.onclick = () => answer(opt, correct, b);
+    box.appendChild(b);
+  });
+}
+
+function answer(opt, correct, btn) {
+  const item = order[idx];
+  const buttons = [...$("btns").children];
+  buttons.forEach(b => b.disabled = true);
+  if (opt === correct) {
+    btn.classList.add("ok"); beep(true);
+    if (step === 1) {
+      step = 2;
+      setTimeout(() => {
+        if (item.kind === "simple")
+          ask("Шаг 2 из 2", "Есть ли в нём однородные члены?", ["homo", "nohomo"], item.sub);
+        else
+          ask("Шаг 2 из 2", "Как связаны части сложного предложения?", ["union", "nounion"], item.sub);
+      }, 450);
+      return;
+    }
+    finish(true);
+  } else {
+    btn.classList.add("bad"); beep(false);
+    buttons.forEach(b => { if (b.textContent === LABELS[correct]) b.classList.add("ok"); });
+    finish(false);
+  }
+}
+
+function finish(good) {
+  const item = order[idx];
+  const full = `${LABELS[item.kind]}, ${LABELS[item.sub].toLowerCase()}`;
+  const fb = $("feedback");
+  if (good) {
+    score++;
+    fb.className = "feedback ok";
+    fb.innerHTML = `<b class="t">✅ Верно! ${full}.</b>${item.why}`;
+  } else {
+    mistakes.push(item);
+    fb.className = "feedback bad";
+    fb.innerHTML = `<b class="t">❌ Не совсем. Правильно: ${full}.</b>${item.why}`;
+  }
+  $("score").textContent = `Баллы: ${score}`;
+  $("next").textContent = idx === order.length - 1 ? "Посмотреть результат" : "Дальше →";
+  $("next").classList.remove("hidden");
+  $("next").focus();
+}
+
+function next() {
+  idx++;
+  if (idx >= order.length) return results();
+  show();
+}
+
+function results() {
+  $("progress").style.width = "100%";
+  $("game").classList.add("hidden"); $("result").classList.remove("hidden");
+  const n = order.length;
+  $("final").textContent = `${score} из ${n}`;
+  const pct = score / n;
+  const stars = pct >= 0.9 ? 5 : pct >= 0.75 ? 4 : pct >= 0.6 ? 3 : pct >= 0.4 ? 2 : 1;
+  $("stars").textContent = "★".repeat(stars) + "☆".repeat(5 - stars);
+  $("verdict").textContent =
+    pct === 1 ? "Блестяще! Ты настоящий знаток синтаксиса!" :
+    pct >= 0.75 ? "Отлично! Ещё чуть-чуть — и будет идеально." :
+    pct >= 0.5 ? "Хорошо! Повтори правила и попробуй ещё раз." :
+    "Не сдавайся! Открой подсказку и сыграй ещё раз.";
+  $("mistakes").innerHTML = mistakes.length
+    ? "<h3>Разберём ошибки:</h3><ol>" + mistakes.map(m =>
+        `<li><b>${m.s}</b><br>${LABELS[m.kind]}, ${LABELS[m.sub].toLowerCase()}. ${m.why}</li>`).join("") + "</ol>"
+    : "";
+}
+
+$("next").onclick = next;
+$("restart").onclick = start;
+start();
+</script>
+</body>
+</html>
